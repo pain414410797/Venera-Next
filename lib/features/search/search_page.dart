@@ -173,6 +173,10 @@ class _SearchPageState extends State<SearchPage> {
     } else if (defaultSearchTarget != null &&
         searchSources.contains(defaultSearchTarget)) {
       searchTarget = defaultSearchTarget;
+    } else if (searchSources.length > 1) {
+      // Without an explicit default target, multiple sources start with
+      // aggregated search checked.
+      aggregatedSearch = true;
     }
     controller = SearchBarController(onSearch: search);
     appdata.settings.addListener(updateSearchSourcesIfNeeded);

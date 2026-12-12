@@ -348,6 +348,64 @@ void main() {
   );
 
   testWidgets(
+    'search defaults to aggregated search when multiple sources are enabled',
+    (tester) async {
+      final fixture = DiscoveryFixture();
+      await fixture.prepare(tester);
+      appdata.settings['defaultSearchTarget'] = null;
+      _size(tester, const Size(375, 812));
+      await tester.pumpWidget(_host(fixture, page: const SearchPage()));
+      await _settle(tester);
+      expect(
+        tester
+            .widget<DiscoveryPickerButton>(find.byType(DiscoveryPickerButton))
+            .current,
+        '_aggregated_',
+      );
+      expect(find.text('Search all enabled sources'), findsOneWidget);
+      await tester.tap(find.byType(DiscoveryPickerButton));
+      await _settle(tester);
+      final aggregated = find.descendant(
+        of: find.byType(DiscoveryPickerList),
+        matching: find.text('Aggregated Search'),
+      );
+      expect(aggregated, findsOneWidget);
+      final firstSource = find.descendant(
+        of: find.byType(DiscoveryPickerList),
+        matching: find.text('公共画册'),
+      );
+      expect(firstSource, findsOneWidget);
+      expect(
+        tester.getTopLeft(aggregated).dy,
+        lessThan(tester.getTopLeft(firstSource).dy),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'search keeps the only source selected when no default target is set',
+    (tester) async {
+      final fixture = DiscoveryFixture();
+      await fixture.prepare(tester, count: 1);
+      appdata.settings['defaultSearchTarget'] = null;
+      _size(tester, const Size(375, 812));
+      await tester.pumpWidget(_host(fixture, page: const SearchPage()));
+      await _settle(tester);
+      expect(
+        tester
+            .widget<DiscoveryPickerButton>(find.byType(DiscoveryPickerButton))
+            .current,
+        'preview-0',
+      );
+      expect(find.text('Search all enabled sources'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'management buttons, dragging, hidden filtering and showing persist the same order',
     (tester) async {
       final fixture = DiscoveryFixture();
