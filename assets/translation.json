@@ -1202,7 +1202,9 @@
     "Clear search": "清除搜索",
     "No acknowledgements yet": "暂无鸣谢记录",
     "No matching nicknames": "没有匹配的昵称",
-    "Nicknames: @count": "共 @count 个昵称"
+    "Nicknames: @count": "共 @count 个昵称",
+    "Install all (@count)": "全部安装（@count）",
+    "Queued @count sources, skipped @skipped already installed.": "已将 @count 个漫画源加入安装队列，跳过 @skipped 个已安装的源。"
   },
   "zh_TW": {
     "VeneraNext updated": "VeneraNext 已更新",
@@ -2407,7 +2409,9 @@
     "Clear search": "清除搜尋",
     "No acknowledgements yet": "尚無鳴謝紀錄",
     "No matching nicknames": "沒有符合的暱稱",
-    "Nicknames: @count": "共 @count 個暱稱"
+    "Nicknames: @count": "共 @count 個暱稱",
+    "Install all (@count)": "全部安裝（@count）",
+    "Queued @count sources, skipped @skipped already installed.": "已將 @count 個漫畫源加入安裝佇列，跳過 @skipped 個已安裝的源。"
   },
   "de_DE": {
     "VeneraNext updated": "VeneraNext aktualisiert",
@@ -3612,7 +3616,9 @@
     "Clear search": "Suche löschen",
     "No acknowledgements yet": "Noch keine Einträge",
     "No matching nicknames": "Keine passenden Nicknames",
-    "Nicknames: @count": "@count Nicknames"
+    "Nicknames: @count": "@count Nicknames",
+    "Install all (@count)": "Alle installieren (@count)",
+    "Queued @count sources, skipped @skipped already installed.": "@count Quellen zur Installation vorgemerkt, @skipped bereits installierte uebersprungen."
   },
   "ja_JP": {
     "VeneraNext updated": "VeneraNext を更新しました",
@@ -4817,6 +4823,8 @@
     "Clear search": "検索をクリア",
     "No acknowledgements yet": "謝辞はまだありません",
     "No matching nicknames": "一致するニックネームはありません",
-    "Nicknames: @count": "@count 件のニックネーム"
+    "Nicknames: @count": "@count 件のニックネーム",
+    "Install all (@count)": "すべてインストール（@count）",
+    "Queued @count sources, skipped @skipped already installed.": "@count 個のソースをインストール待機に追加し、インストール済みの @skipped 個をスキップしました。"
   }
 }

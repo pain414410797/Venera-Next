@@ -110,6 +110,18 @@ class SourceInstallationAttemptFailure implements Exception {
       'Source installation attempts failed: ${failures.map((failure) => '${failure.attempt}: ${failure.error}').join('; ')}';
 }
 
+/// Outcome of one bulk catalog install. Counts describe that call only and
+/// never include tasks that were already in flight before it started.
+class SourceBulkInstallResult {
+  const SourceBulkInstallResult({required this.added, required this.skipped});
+
+  /// Entries queued by this call.
+  final int added;
+
+  /// Entries left untouched because they are installed or being installed.
+  final int skipped;
+}
+
 /// Session-wide tasks outlive pages. Downloads overlap; the source manager
 /// serializes commits with updates and reloads of the shared JS runtime.
 class SourceInstallations implements Listenable {
@@ -189,6 +201,33 @@ class SourceInstallations implements Listenable {
       sourceKey: entry.key,
       repository: repository,
     );
+  }
+
+  /// Whether a catalog entry still needs an installation task. Installed
+  /// sources and sources with work in flight are left alone.
+  bool canInstallCatalogEntry(SourceCatalogEntry entry) =>
+      manager.find(entry.key) == null &&
+      taskFor(sourceKey: entry.key, url: entry.url)?.active != true;
+
+  /// Queue every catalog entry that is not installed yet. One troublesome
+  /// entry never blocks the rest; entries that are already installed or
+  /// actively installing are skipped instead of producing a failed task.
+  SourceBulkInstallResult enqueueRepositoryAll(
+    SourceRepository repository,
+    Iterable<SourceCatalogEntry> entries,
+  ) {
+    _checkOpen();
+    var added = 0;
+    var skipped = 0;
+    for (final entry in entries) {
+      if (!canInstallCatalogEntry(entry)) {
+        skipped++;
+        continue;
+      }
+      enqueueRepository(repository, entry);
+      added++;
+    }
+    return SourceBulkInstallResult(added: added, skipped: skipped);
   }
 
   SourceInstallTask enqueueUrl(String url) {

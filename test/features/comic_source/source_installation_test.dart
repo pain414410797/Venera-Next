@@ -511,6 +511,56 @@ void main() {
     },
   );
 
+  test(
+    'bulk repository install skips installed sources and shares active tasks',
+    () async {
+      appdata.settings['comicSourceRepositories'] = [repository.toJson()];
+      manager.sources['existing'] = _Source();
+      final entries = [
+        const SourceCatalogEntry(
+          key: 'existing',
+          name: 'Installed source',
+          version: '1.0.0',
+          url: 'https://example.test/existing.js',
+        ),
+        const SourceCatalogEntry(
+          key: 'fresh-a',
+          name: 'Fresh A',
+          version: '1.0.0',
+          url: 'https://example.test/a.js',
+        ),
+        const SourceCatalogEntry(
+          key: 'fresh-b',
+          name: 'Fresh B',
+          version: '1.0.0',
+          url: 'https://example.test/b.js',
+        ),
+      ];
+      final result = queue.enqueueRepositoryAll(repository, entries);
+      expect(result.added, 2);
+      expect(result.skipped, 1);
+      expect(
+        queue.tasks.map((task) => task.sourceKey),
+        ['fresh-a', 'fresh-b'],
+      );
+      // A second pass leaves the in-flight tasks alone.
+      final again = queue.enqueueRepositoryAll(repository, entries);
+      expect(again.added, 0);
+      expect(again.skipped, 3);
+      expect(queue.tasks, hasLength(2));
+      await settle();
+      expect(downloads.requests, hasLength(2));
+      downloads.completeAll();
+      await settle();
+      expect(
+        queue.tasks.every(
+          (task) => task.phase == SourceInstallPhase.succeeded,
+        ),
+        isTrue,
+      );
+    },
+  );
+
   for (final change in ['removed', 'changed']) {
     test('repository $change before commit rejects installation', () async {
       appdata.settings['comicSourceRepositories'] = [repository.toJson()];

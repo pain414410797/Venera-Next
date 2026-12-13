@@ -28,14 +28,19 @@ Future<void> _until(WidgetTester tester, bool Function() ready) async {
 }
 
 class _Harness {
+  _Harness() {
+    manager = _PreviewManager();
+    queue = SourceInstallations(
+      manager: manager,
+      repositories: SourceRepositories.instance,
+      createClient: Dio.new,
+    );
+  }
   SelectionTaskRegistry? registry;
   bool window = true;
   final adapters = <ApplicationUpdateAdapter>[];
-  final queue = SourceInstallations(
-    manager: _PreviewManager(),
-    repositories: SourceRepositories.instance,
-    createClient: Dio.new,
-  );
+  late final _PreviewManager manager;
+  late final SourceInstallations queue;
   final navigator = GlobalKey<NavigatorState>();
   int exits = 0;
   Dio createClient() {
@@ -272,6 +277,54 @@ void main() {
   );
 
   inspectionTest(
+    'install all queues only new catalog entries and skips installed ones',
+    (tester, fixture) async {
+      final repositories = appdata.settings['comicSourceRepositories'];
+      appdata.settings['comicSourceRepositories'] = [first.toJson()];
+      addTearDown(() {
+        appdata.settings['comicSourceRepositories'] = repositories;
+      });
+      fixture.manager.installed.add('alpha');
+      await tester.pumpWidget(
+        fixture.app(
+          SourceRepositoryCatalogPage(
+            repository: first,
+            createClient: fixture.createClient,
+          ),
+        ),
+      );
+      await _until(
+        tester,
+        () =>
+            fixture.adapters.isNotEmpty &&
+            fixture.adapters.single.entered.isCompleted,
+      );
+      final adapter = fixture.adapters.single;
+      adapter.response.complete(
+        ResponseBody.fromString(
+          '[{"key":"alpha","name":"Installed","version":"1.0.0","fileName":"a.js"},'
+          '{"key":"beta","name":"Beta","version":"1.0.0","fileName":"b.js"},'
+          '{"key":"gamma","name":"Gamma","version":"1.0.0","fileName":"c.js"}]',
+          200,
+        ),
+      );
+      await _until(tester, () => adapter.draining.isCompleted);
+      adapter.released.complete();
+      await _until(
+        tester,
+        () => find.text('Install all (2)').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('Install all (2)'));
+      await tester.pump();
+      expect(
+        fixture.queue.tasks.map((task) => task.sourceKey),
+        ['beta', 'gamma'],
+      );
+      expect(find.text('Install all (0)'), findsOneWidget);
+    },
+  );
+
+  inspectionTest(
     'removed import dialog leaves its native request in original window drain',
     (tester, fixture) async {
       await tester.pumpWidget(fixture.app(const Text('Home')));
@@ -482,13 +535,22 @@ class _File extends Fake implements FileSelection {
   }
 }
 
+class _InstalledPreviewSource extends Fake implements ComicSource {
+  @override
+  String get key => 'installed';
+  @override
+  String get name => 'Installed preview source';
+}
+
 class _PreviewManager extends Fake implements ComicSourceManager {
+  final installed = <String>{};
   @override
   void addListener(VoidCallback listener) {}
   @override
   void removeListener(VoidCallback listener) {}
   @override
-  ComicSource? find(String key) => null;
+  ComicSource? find(String key) =>
+      installed.contains(key) ? _InstalledPreviewSource() : null;
   @override
   Future<ComicSource> installScript({
     required String js,

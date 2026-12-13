@@ -1,4 +1,5 @@
 import 'package:venera_next/foundation/operation_failure.dart';
+import 'package:venera_next/components/message.dart';
 import 'dart:async';
 import 'source_failure.dart';
 import 'package:venera_next/components/settings_save_state.dart';
@@ -522,6 +523,41 @@ class _SourceRepositoryCatalogPageState
     }
   }
 
+  /// Queue the not-yet-installed entries of the current (possibly searched)
+  /// list in one go. Already installed sources are ignored, never replaced.
+  Future<void> installAll(List<SourceCatalogEntry> fresh) async {
+    if (fresh.isEmpty) return;
+    setState(() {
+      error = null;
+    });
+    try {
+      if (SourceRepositories.instance.find(widget.repository.id)?.url !=
+          widget.repository.url) {
+        throw OperationFailure.message(
+          'Repository changed. Refresh the list and try again.'.tl,
+        );
+      }
+      final result = SourceInstallationsScope.of(
+        context,
+      ).enqueueRepositoryAll(widget.repository, fresh);
+      if (!mounted || result.added == 0) return;
+      showToast(
+        context: context,
+        message: 'Queued @count sources, skipped @skipped already installed.'
+            .tlParams({
+              'count': result.added.toString(),
+              'skipped': result.skipped.toString(),
+            }),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = sourceFailureMessage(e);
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = (entries ?? <SourceCatalogEntry>[])
@@ -543,88 +579,106 @@ class _SourceRepositoryCatalogPageState
           SourceInstallationsScope.of(context).manager,
           SourceInstallationsScope.of(context),
         ]),
-        builder: (context, _) => Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    widget.repository.name,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    widget.repository.url,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  if (widget.sourceToLink != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Choose the variant to use for "@name".'.tlParams({
-                          'name': widget.sourceToLink!.name,
-                        }),
-                      ),
+        builder: (context, _) {
+          final queue = SourceInstallationsScope.of(context);
+          final fresh = visible.where(queue.canInstallCatalogEntry).toList();
+          return Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text(
+                      widget.repository.name,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                  TextField(
-                    onChanged: (text) => setState(() => query = text),
-                    decoration: InputDecoration(
-                      labelText: 'Search sources'.tl,
-                      prefixIcon: const Icon(Icons.search),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      widget.repository.url,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: loading ? null : load,
-                      icon: const Icon(Icons.refresh),
-                      label: Text('Refresh list'.tl),
-                    ),
-                  ),
-                  if (loading) const LinearProgressIndicator(),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                    const SizedBox(height: 12),
+                    if (widget.sourceToLink != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          'Choose the variant to use for "@name".'.tlParams({
+                            'name': widget.sourceToLink!.name,
+                          }),
                         ),
                       ),
-                    ),
-                  if (skipped.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        'Skipped @count invalid source entries: @names'
-                            .tlParams({
-                              'count': skipped.length.toString(),
-                              'names': skipped.join(', '),
-                            }),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
+                    TextField(
+                      onChanged: (text) => setState(() => query = text),
+                      decoration: InputDecoration(
+                        labelText: 'Search sources'.tl,
+                        prefixIcon: const Icon(Icons.search),
                       ),
                     ),
-                  if (!loading && error == null && visible.isEmpty)
-                    SourceManagementEmptyState(
-                      icon: Icons.search_off,
-                      title:
-                          (widget.sourceToLink != null
-                                  ? 'This source is not listed in this repository.'
-                                  : 'No sources found')
-                              .tl,
-                      description: 'Try another search or refresh the list.'.tl,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        if (widget.sourceToLink == null)
+                          FilledButton.tonalIcon(
+                            onPressed: loading || fresh.isEmpty
+                                ? null
+                                : () => installAll(fresh),
+                            icon: const Icon(Icons.file_download_outlined),
+                            label: Text(
+                              'Install all (@count)'.tlParams({
+                                'count': fresh.length.toString(),
+                              }),
+                            ),
+                          ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: loading ? null : load,
+                          icon: const Icon(Icons.refresh),
+                          label: Text('Refresh list'.tl),
+                        ),
+                      ],
                     ),
-                  for (final entry in visible) _entry(context, entry),
-                ],
+                    if (loading) const LinearProgressIndicator(),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    if (skipped.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          'Skipped @count invalid source entries: @names'
+                              .tlParams({
+                                'count': skipped.length.toString(),
+                                'names': skipped.join(', '),
+                              }),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    if (!loading && error == null && visible.isEmpty)
+                      SourceManagementEmptyState(
+                        icon: Icons.search_off,
+                        title:
+                            (widget.sourceToLink != null
+                                    ? 'This source is not listed in this repository.'
+                                    : 'No sources found')
+                                .tl,
+                        description: 'Try another search or refresh the list.'.tl,
+                      ),
+                    for (final entry in visible) _entry(context, entry),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
